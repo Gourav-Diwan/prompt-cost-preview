@@ -68,7 +68,7 @@ function main() {
   // gotcha token-model-core.js's own sessionSumCalibration() comment
   // flags), so g.MODELS isn't reachable here. A small local display-name
   // map avoids that entirely rather than adding another vm.runInContext call.
-  const MODEL_LABELS = { sonnet: 'Sonnet 5', opus: 'Opus 4.8', haiku: 'Haiku 4.5', fable: 'Fable 5' };
+  const MODEL_LABELS = { sonnet: 'Sonnet 5.6', opus: 'Opus 5.6', haiku: 'Haiku 5.5', fable: 'Fable 5.2' };
   const label = MODEL_LABELS[modelKey] || modelKey;
   const engineNote = est.engine === 'nn' ? '' : ' (heuristic fallback — no trained weights found)';
   const message =

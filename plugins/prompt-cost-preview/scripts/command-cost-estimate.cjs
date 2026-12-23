@@ -72,7 +72,7 @@ function main(stdinText) {
   const modelKey = process.env.CLAUDE_CODE_PLAN_ESTIMATE_MODEL || 'sonnet';
   const est = g.estimateTask(text, modelKey, { agentic: true });
 
-  const MODEL_LABELS = { sonnet: 'Sonnet 5', opus: 'Opus 4.8', haiku: 'Haiku 4.5', fable: 'Fable 5' };
+  const MODEL_LABELS = { sonnet: 'Sonnet 5.6', opus: 'Opus 5.6', haiku: 'Haiku 5.5', fable: 'Fable 5.2' };
   const label = MODEL_LABELS[modelKey] || modelKey;
   const engineNote = est.engine === 'nn' ? '' : ' (heuristic fallback — no trained weights found)';
   const bucketLabel = (est.bucket && est.bucket.label) || est.bucket;

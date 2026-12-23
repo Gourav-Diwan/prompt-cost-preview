@@ -68,10 +68,12 @@ const MAX_PROMPT_CHARS = 8000; // longer = pasted dumps, not typed tasks — ski
 // cost == effective_in * inPM + output * outPM exactly.
 function pricing(modelId) {
   const m = (modelId || '').toLowerCase();
-  if (m.includes('haiku')) return { inPM: 1, outPM: 5 };
-  if (m.includes('fable') || m.includes('mythos')) return { inPM: 10, outPM: 50 };
-  if (m.includes('opus')) return { inPM: 5, outPM: 25 };
-  // ⚠️ Sonnet 5's $2/$10 is an intro rate through 2026-08-31 — $3/$15 after.
+  // Version-aware: a transcript row is billed at the rate in force for the
+  // model VERSION it ran on, so old ids keep their old rate (2026-12-23).
+  if (m.includes('haiku')) return /haiku-?5/.test(m) ? { inPM: 0.1, outPM: 0.5 } : { inPM: 1, outPM: 5 };
+  if (m.includes('fable') || m.includes('mythos')) return /(fable|mythos)-?5-?2/.test(m) ? { inPM: 8, outPM: 40 } : { inPM: 10, outPM: 50 };
+  if (m.includes('opus')) return /opus-?5-?[56]/.test(m) ? { inPM: 4, outPM: 20 } : { inPM: 5, outPM: 25 };
+  // Sonnet 5.x's $2/$10 is permanent (the planned $3/$15 rise was cancelled).
   if (m.includes('sonnet-5') || m.includes('sonnet5')) return { inPM: 2, outPM: 10 };
   return { inPM: 3, outPM: 15 }; // older sonnet + unknown
 }

@@ -5,36 +5,57 @@
 
 // ── Model + pricing table ────────────────────────────────────────────────────
 // Prices are $ per MILLION tokens (input/output), verified against each
-// provider's public docs as of 2026-07-09. THESE CHANGE OFTEN — if that date
+// provider's public docs as of 2026-08-04. THESE CHANGE OFTEN — if that date
 // looks stale, re-verify before trusting a cost estimate.
 // `provider` groups the model-selector UI; `other` is the free-text fallback
 // ($0/$0, never suggested by routing).
 const MODELS = {
-  // Anthropic
-  haiku:  { label: 'Claude Haiku 4.5',  provider: 'Anthropic', inPM: 1,  outPM: 5  },
-  // ⚠️ Sonnet 5 pricing cliff: $2/$10 is an INTRODUCTORY rate through
-  // 2026-08-31 — becomes $3/$15 after that date. Update this row then.
-  sonnet: { label: 'Claude Sonnet 5',   provider: 'Anthropic', inPM: 2,  outPM: 10 },
-  opus:   { label: 'Claude Opus 4.8',   provider: 'Anthropic', inPM: 5,  outPM: 25 },
-  fable:  { label: 'Claude Fable 5',    provider: 'Anthropic', inPM: 10, outPM: 50 }, // Mythos-tier
-  // OpenAI
-  'gpt-mini': { label: 'GPT-5.4',     provider: 'OpenAI', inPM: 2.5, outPM: 15  },
-  gpt:        { label: 'GPT-5.5',     provider: 'OpenAI', inPM: 5,   outPM: 30  },
-  'gpt-pro':  { label: 'GPT-5.5 Pro', provider: 'OpenAI', inPM: 30,  outPM: 180 },
-  // Google — gemini-pro rate is the ≤200K-context tier; doubles to $4/$18
-  // above 200K context. Standard rate used as the default here.
-  'gemini-lite':  { label: 'Gemini 3.1 Flash-Lite', provider: 'Google', inPM: 0.25, outPM: 1.5 },
-  'gemini-flash': { label: 'Gemini 3.5 Flash',      provider: 'Google', inPM: 1.5,  outPM: 9   },
-  'gemini-pro':   { label: 'Gemini 3.1 Pro',        provider: 'Google', inPM: 2,    outPM: 12  },
-  // xAI
-  'grok-fast': { label: 'Grok 4.1 Fast', provider: 'xAI', inPM: 0.2,  outPM: 0.5 },
-  grok:        { label: 'Grok 4.3',      provider: 'xAI', inPM: 1.25, outPM: 2.5 },
+  // Pricing verified against each provider's official page on 2026-12-23.
+  // Keys are tier-role identifiers and stay stable across model refreshes —
+  // only label/price change (a historical row's key still resolves).
+  // Anthropic — Haiku 5.5 is $0.10/$0.50 up to 100K-token prompts ($0.50/$2.50
+  // above that; the short-prompt rate is used here). Sonnet 5.x's $2/$10 is now
+  // the permanent standard rate (the planned $3/$15 rise was cancelled).
+  haiku:  { label: 'Claude Haiku 5.5',  provider: 'Anthropic', inPM: 0.1, outPM: 0.5 },
+  sonnet: { label: 'Claude Sonnet 5.6', provider: 'Anthropic', inPM: 2,   outPM: 10  },
+  opus:   { label: 'Claude Opus 5.6',   provider: 'Anthropic', inPM: 4,   outPM: 20  },
+  fable:  { label: 'Claude Fable 5.2',  provider: 'Anthropic', inPM: 8,   outPM: 40  },
+  // OpenAI — GPT-6 lineup (Luna/Terra/Sol/Astra). Short-context rates;
+  // requests above 272K input tokens bill at higher "Long" rates. GPT-5.5 Pro
+  // is still the top "pro" tier (no GPT-6 Pro listed).
+  'gpt-luna':  { label: 'GPT-6 Luna',   provider: 'OpenAI', inPM: 0.1, outPM: 0.5 },
+  'gpt-terra': { label: 'GPT-6.1 Terra', provider: 'OpenAI', inPM: 1,   outPM: 5   },
+  'gpt-sol':   { label: 'GPT-6.2 Sol',   provider: 'OpenAI', inPM: 2,   outPM: 10  },
+  'gpt-astra': { label: 'GPT-6.3 Astra', provider: 'OpenAI', inPM: 8,   outPM: 40  }, // flagship
+  'gpt-pro':   { label: 'GPT-5.5 Pro',   provider: 'OpenAI', inPM: 30,  outPM: 180 },
+  // Google — Gemini 4 generation. Carbon/Neon are paid-tier only. Hydrogen is
+  // listed at $1.50/$7.50.
+  'gemini-lite':   { label: 'Gemini 3.5 Flash-Lite', provider: 'Google', inPM: 0.3, outPM: 2.5 },
+  'gemini-flash':  { label: 'Gemini Hydrogen',       provider: 'Google', inPM: 1.5, outPM: 7.5 },
+  'gemini-pro':    { label: 'Gemini Neon',           provider: 'Google', inPM: 3,   outPM: 15  },
+  'gemini-carbon': { label: 'Gemini Carbon',         provider: 'Google', inPM: 4,   outPM: 20  },
+  // xAI — Grok 4.7 is the flagship; rates double at >=200K prompt tokens.
+  // Grok 4.1 Fast is no longer listed by xAI and was removed.
+  'grok-43': { label: 'Grok 4.3', provider: 'xAI', inPM: 1.25, outPM: 2.5 },
+  grok:      { label: 'Grok 4.7', provider: 'xAI', inPM: 2,    outPM: 6   },
+  // UNVERIFIED 2026-12-23 (not re-checked against an official page): Meta,
+  // Microsoft AI and Perplexity rows below carry their 2026-08-04 values.
   // Meta — Meta has no first-party API; these are DeepInfra's hosted rates
   // (cheapest host as of the verification date). Actual cost varies by host
   // (Groq / Together / Fireworks differ, sometimes 3-4x).
   'llama-8b':       { label: 'Llama 3.1 8B',     provider: 'Meta', inPM: 0.05, outPM: 0.08 },
   'llama-scout':    { label: 'Llama 4 Scout',    provider: 'Meta', inPM: 0.08, outPM: 0.3  },
   'llama-maverick': { label: 'Llama 4 Maverick', provider: 'Meta', inPM: 0.15, outPM: 0.6  },
+  // Microsoft AI — MAI-Code-1-Flash is the only MAI text model with
+  // confirmed public per-token pricing; Microsoft's other "MAI" models are
+  // mostly Copilot-bundled or not independently priced.
+  'mai-code-flash': { label: 'MAI-Code-1-Flash', provider: 'Microsoft AI', inPM: 0.75, outPM: 4.5 },
+  // Perplexity — Sonar family. Search-augmented models; routing capability
+  // below leans on that specialty. Perplexity's docs now emphasize the
+  // Agent/Orchestrator APIs, so confirm Sonar is still sold before relying on it.
+  sonar:                { label: 'Sonar',                provider: 'Perplexity', inPM: 1, outPM: 1  },
+  'sonar-pro':           { label: 'Sonar Pro',            provider: 'Perplexity', inPM: 3, outPM: 15 },
+  'sonar-reasoning-pro': { label: 'Sonar Reasoning Pro',  provider: 'Perplexity', inPM: 2, outPM: 8  },
   // Free-text fallback — no pricing, excluded from routing.
   other: { label: 'Other', provider: 'Other', inPM: 0, outPM: 0 },
 };
@@ -43,9 +64,10 @@ const MODELS = {
 // routing suggestion names the cheapest CAPABLE model anywhere in this list,
 // not just the cheapest Anthropic one. `other` deliberately absent.
 const MODEL_ORDER = [
-  'llama-8b', 'llama-scout', 'grok-fast', 'llama-maverick', 'gemini-lite',
-  'grok', 'haiku', 'gemini-flash', 'sonnet', 'gemini-pro', 'gpt-mini',
-  'opus', 'gpt', 'fable', 'gpt-pro',
+  'llama-8b', 'llama-scout', 'haiku', 'gpt-luna', 'llama-maverick', 'sonar',
+  'gemini-lite', 'grok-43', 'mai-code-flash', 'gpt-terra', 'grok',
+  'gemini-flash', 'sonar-reasoning-pro', 'sonnet', 'gpt-sol', 'sonar-pro',
+  'gemini-pro', 'opus', 'gemini-carbon', 'fable', 'gpt-astra', 'gpt-pro',
 ];
 
 // ── Bucket scale — 8 tiers, XXS through 3XL ─────────────────────────────────
@@ -101,20 +123,31 @@ const TASK_TYPES = {
 // against this, so a low ceiling just means "never suggested for big tasks",
 // not "can't be selected manually".
 const ALL_TYPES = ['email', 'code', 'research', 'creative', 'other'];
+// Perplexity's Sonar family is search-augmented, not general-purpose — scoped
+// to research/code/other rather than ALL_TYPES (no strong creative-writing
+// claim). MAI-Code-1-Flash is scoped to code/other per its name — no
+// evidence of general-purpose strength beyond that.
 const MODEL_CAPABILITY = {
   'llama-8b':       { maxBucketIdx: 1, types: ['email', 'other'] },
   'llama-scout':    { maxBucketIdx: 3, types: ['email', 'creative', 'other'] },
-  'grok-fast':      { maxBucketIdx: 2, types: ['email', 'creative', 'other'] },
+  'grok-43':        { maxBucketIdx: 4, types: ALL_TYPES },
   'llama-maverick': { maxBucketIdx: 4, types: ALL_TYPES },
+  'gpt-luna':       { maxBucketIdx: 3, types: ['email', 'creative', 'other'] },
   'gemini-lite':    { maxBucketIdx: 2, types: ['email', 'creative', 'other'] },
+  sonar:            { maxBucketIdx: 3, types: ['research', 'email', 'other'] },
   grok:             { maxBucketIdx: 5, types: ALL_TYPES },
-  haiku:            { maxBucketIdx: 2, types: ['email', 'creative', 'other'] },
-  'gemini-flash':   { maxBucketIdx: 4, types: ALL_TYPES },
+  'mai-code-flash':     { maxBucketIdx: 4, types: ['code', 'other'] },
+  haiku:                { maxBucketIdx: 2, types: ['email', 'creative', 'other'] },
+  'gemini-flash':       { maxBucketIdx: 4, types: ALL_TYPES },
+  'sonar-reasoning-pro': { maxBucketIdx: 5, types: ['research', 'code', 'other'] },
   sonnet:           { maxBucketIdx: 5, types: ALL_TYPES },
   'gemini-pro':     { maxBucketIdx: 6, types: ALL_TYPES },
-  'gpt-mini':       { maxBucketIdx: 4, types: ALL_TYPES },
+  'gpt-terra':      { maxBucketIdx: 5, types: ALL_TYPES },
+  'sonar-pro':      { maxBucketIdx: 6, types: ['research', 'code', 'other'] },
   opus:             { maxBucketIdx: 6, types: ALL_TYPES },
-  gpt:              { maxBucketIdx: 6, types: ALL_TYPES },
+  'gpt-sol':        { maxBucketIdx: 6, types: ALL_TYPES },
+  'gemini-carbon':  { maxBucketIdx: 7, types: ALL_TYPES },
+  'gpt-astra':      { maxBucketIdx: 7, types: ALL_TYPES },
   fable:            { maxBucketIdx: 7, types: ALL_TYPES },
   'gpt-pro':        { maxBucketIdx: 7, types: ALL_TYPES },
 };
