@@ -4,6 +4,21 @@ Notable changes to this plugin. Started 2026-07-29 — earlier work isn't
 individually dated, just grouped under "Before this file existed" below.
 Going forward, every PR merged into `main` gets its own entry here.
 
+## 0.1.1 — 2026-12-23
+- Pricing refreshed against each provider's official pricing page: Claude
+  Haiku 5.5 / Sonnet 5.6 / Opus 5.6 / Fable 5.2 (plan and prompt cost
+  banners now label these correctly), GPT-6 Luna / Terra / Sol / Astra,
+  Gemini 3.5 Flash-Lite / Hydrogen / Neon / Carbon, Grok 4.3 / 4.7.
+  Grok 4.1 Fast removed (no longer listed by xAI). The Sonnet 5 "intro
+  rate" cliff no longer exists — $2/$10 is now the permanent price.
+- Session mining prices Claude models by version, so a re-mined old
+  transcript keeps the rate that applied to its model version.
+- Base estimator synced: retrained weights (442 sessions, was 236), the
+  deep-session extrapolation correction, and the matching trainer update.
+  Estimates will shift slightly.
+- Version bumped so installed copies refresh (Claude Code does not
+  re-copy a plugin whose version string is unchanged).
+
 ## [Unreleased] — this PR
 - Adds this `CHANGELOG.md`.
 - Fixes a real bug: `UserPromptSubmit` also fires on Claude Code's own

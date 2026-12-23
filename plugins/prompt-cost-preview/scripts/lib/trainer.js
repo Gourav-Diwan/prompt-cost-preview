@@ -228,12 +228,44 @@ async function trainPersonalModel(rows, opts) {
     ? Number(Math.exp(sessionRatios.reduce(function (a, r) { return a + Math.log(r); }, 0) / sessionRatios.length).toFixed(4))
     : 1;
 
+  // Deep-session extrapolation correction (W11) — ported from
+  // scripts/train-token-model.cjs's own priorTokensExtrap fit (same
+  // rationale: logPriorTokens saturates through the tanh hidden layer past
+  // the training range, so a session deeper than anything trained on gets
+  // a flatlined prediction; see priorTokensExtrapCorrection() in
+  // lib/token-model-core.js). Weighted least squares of residual vs.
+  // logPriorTokens on the upper-half tail of observed depths only, slope
+  // clamped to [0, 1.5] so a noisy fit can't deepen the undershoot or
+  // overshoot the next deeper session.
+  var depthRows = samples
+    .filter(function (s) { return s.session && s.x[20] > 0; })
+    .map(function (s) { return { L: s.x[20], resid: s.yTok - forward(s.xn).o[0], w: s.w }; });
+  var priorTokensExtrap = { trainMaxLog: 0, slope: 0, n: 0 };
+  if (depthRows.length) {
+    var trainMaxLog = Math.max.apply(null, depthRows.map(function (d) { return d.L; }));
+    var sortedL = depthRows.map(function (d) { return d.L; }).sort(function (a, b) { return a - b; });
+    var medianL = sortedL[Math.floor(sortedL.length / 2)];
+    var tail = depthRows.filter(function (d) { return d.L >= medianL; });
+    if (tail.length >= 15) {
+      var sumW = tail.reduce(function (s, d) { return s + d.w; }, 0);
+      var sumWL = tail.reduce(function (s, d) { return s + d.w * d.L; }, 0);
+      var sumWR = tail.reduce(function (s, d) { return s + d.w * d.resid; }, 0);
+      var sumWLL = tail.reduce(function (s, d) { return s + d.w * d.L * d.L; }, 0);
+      var sumWLR = tail.reduce(function (s, d) { return s + d.w * d.L * d.resid; }, 0);
+      var denom = sumW * sumWLL - sumWL * sumWL;
+      var rawSlope = denom !== 0 ? (sumW * sumWLR - sumWL * sumWR) / denom : 0;
+      var slope = Number(Math.min(Math.max(rawSlope, 0), 1.5).toFixed(4));
+      priorTokensExtrap = { trainMaxLog: Number(trainMaxLog.toFixed(4)), slope: slope, n: tail.length };
+    }
+  }
+
   var weights = {
     version: 1,
     norm: { mean: mean, std: std },
     layers: [{ w: W1, b: b1 }, { w: W2, b: b2 }],
     residualSigma: Number(sigma.toFixed(4)),
     sessionSumCalibration: sessionSumCal,
+    priorTokensExtrap: priorTokensExtrap,
     meta: {
       trainedAt: new Date().toISOString(),
       rows: samples.length,
@@ -256,6 +288,7 @@ async function trainPersonalModel(rows, opts) {
       residualSigma: Number(sigma.toFixed(3)),
       sessionSumCalibration: sessionSumCal,
       sessionCount: sessionRatios.length,
+      priorTokensExtrap: priorTokensExtrap,
       personalMedianX: toX(personalErr),
       baseMedianX: toX(baseErr),
       heuristicMedianX: toX(heurErr),
